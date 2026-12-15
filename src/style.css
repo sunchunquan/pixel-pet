@@ -2007,11 +2007,13 @@ textarea.io-area {
     padding: 12px 16px 18px;
   }
 
-  /* 提示条居中在舞台底部 */
+  /* 提示条落在左侧栏上方，不遮挡房间里的宠物和动作轮盘 */
   #toast-root {
-    left: 296px;
-    bottom: 26px;
-    padding: 0 22px;
+    left: 0;
+    right: auto;
+    width: 296px;
+    bottom: 86px;
+    padding: 0 12px;
   }
 }
 
