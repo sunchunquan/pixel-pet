@@ -312,13 +312,16 @@ function placeBubble(el: HTMLElement, petId: string): void {
   el.style.top = `${y}px`;
 }
 
+function dismissBubble(petId: string): void {
+  const rec = bubbles.get(petId);
+  if (!rec) return;
+  window.clearTimeout(rec.timer);
+  rec.el.remove();
+  bubbles.delete(petId);
+}
+
 function showBubble(petId: string, text: string, ms = 3200): void {
-  const old = bubbles.get(petId);
-  if (old) {
-    window.clearTimeout(old.timer);
-    old.el.remove();
-    bubbles.delete(petId);
-  }
+  dismissBubble(petId);
   if (!engine.hasActor(petId)) return;
   const el = h('div', { class: 'bubble' }, text);
   stageEl.appendChild(el);
@@ -371,6 +374,7 @@ function openWheel(petId: string): void {
   const pos = engine.actorClientPos(petId);
   if (!pos) return;
   closeWheel();
+  dismissBubble(petId);
   activePetId = petId;
   const sr = stageEl.getBoundingClientRect();
   const padX = WHEEL_R + 28;
