@@ -11,7 +11,7 @@ import {
   SPECIES_ORDER,
   TAGS,
 } from '../core/data';
-import { absenceInfo, ageDays, findMateFor, relationLabel, STAGE_NAME, stageOf } from '../core/sim';
+import { absenceInfo, ageDays, DEFAULT_HOME_NAME, findMateFor, relationLabel, STAGE_NAME, stageOf } from '../core/sim';
 import { statusSummary } from '../core/dialogue';
 import { exportState, importState } from '../core/save';
 import type { GameState, JobDef, Pet, ServiceDef, SimEvent, SpeciesId, Stage } from '../core/types';
@@ -1126,6 +1126,22 @@ export function openMealSheet(ctx: Ctx, petId: string): void {
 // 设置
 // ============================================================
 
+export function openRenameHome(ctx: Ctx): void {
+  const cur = ctx.state.homeName || DEFAULT_HOME_NAME;
+  void promptDialog({
+    title: '修改家的名字',
+    label: '给这个家起个名字（最多 8 个字）',
+    value: cur,
+    okText: '保存',
+    maxLength: 8,
+  }).then((v) => {
+    if (v === null) return;
+    const r = A.renameHome(ctx.state, v);
+    toast(r.msg, r.ok ? 'good' : 'warn');
+    if (r.ok) ctx.changed();
+  });
+}
+
 export function openSettings(ctx: Ctx): void {
   const state = ctx.state;
   let importText = '';
@@ -1143,6 +1159,18 @@ export function openSettings(ctx: Ctx): void {
       return h(
         'div',
         {},
+        h(
+          'div',
+          { class: 'card' },
+          h('h3', {}, '🏠 家的名字'),
+          h('p', {}, '顶栏上的名字就是它，点顶栏标题也能直接改。'),
+          h(
+            'div',
+            { class: 'switch-row' },
+            h('b', { style: { fontSize: '13px' } }, state.homeName || DEFAULT_HOME_NAME),
+            h('button', { class: 'btn small', onClick: () => openRenameHome(ctx) }, '修改名字'),
+          ),
+        ),
         h(
           'div',
           { class: 'card' },

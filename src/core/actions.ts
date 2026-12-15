@@ -456,6 +456,16 @@ export function rehomePet(state: GameState, petId: string, now: number): ActionR
   return ok(`${name}被新家庭接走了。祝它幸福。`, 'info');
 }
 
+export function renameHome(state: GameState, raw: string): ActionResult {
+  const name = raw.replace(/\s+/g, ' ').trim();
+  if (!name) return fail('家的名字不能为空。');
+  if (name.length > 8) return fail('家的名字最多 8 个字。');
+  if (name === state.homeName) return ok('家的名字没有变化。', 'info');
+  state.homeName = name;
+  logEvent(state, null, 'info', `这个家改名叫「${name}」了。`);
+  return ok(`这个家以后就叫「${name}」了。`);
+}
+
 export function renamePet(state: GameState, petId: string, raw: string): ActionResult {
   const pet = findPet(state, petId);
   if (!pet) return fail('找不到这只小家伙。');

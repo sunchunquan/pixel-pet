@@ -18,6 +18,7 @@ import {
   openJobs,
   openOnboarding,
   openOuting,
+  openRenameHome,
   openSettings,
   openShop,
   openVet,
@@ -79,10 +80,12 @@ function hasFoodInBowl(): boolean {
 // ============================================================
 function renderTopbar(now: number): void {
   const canSign = A.canSignIn(state, now);
+  const homeName = state.homeName || '毛茸茸的家';
+  document.title = `${homeName} · 像素养宠`;
   const emblem = h(
-    'div',
-    { class: 'brand' },
-    h('b', {}, '毛茸茸的家'),
+    'button',
+    { class: 'brand', title: '点击修改家的名字', 'aria-label': '修改家的名字', onClick: () => openRenameHome(ctx) },
+    h('b', {}, h('span', { class: 'brand-name' }, homeName), h('i', { class: 'brand-pen', 'aria-hidden': 'true' }, '✎')),
     h('span', {}, state.pets.length ? `${state.pets.length} 位家庭成员${state.settings.slowMode ? ' · 慢养中' : ''}` : '把它们接回家吧'),
   );
   const signBtn = h(

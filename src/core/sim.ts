@@ -100,6 +100,7 @@ export function defaultBond(a: { species: SpeciesId }, b: { species: SpeciesId }
 // ============================================================
 
 export const SAVE_VERSION = 1;
+export const DEFAULT_HOME_NAME = '毛茸茸的家';
 
 export function makeInitialState(now: number, seed: number): GameState {
   return {
@@ -107,6 +108,7 @@ export function makeInitialState(now: number, seed: number): GameState {
     clock: now,
     lastSeenAt: now,
     createdAt: now,
+    homeName: DEFAULT_HOME_NAME,
     coins: 120,
     inventory: { litter: 2, cat_food: 1 },
     hasToy: false,

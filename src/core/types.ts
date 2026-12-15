@@ -245,6 +245,9 @@ export interface GameState {
   lastSeenAt: number;
   createdAt: number;
 
+  /** 家的名字，玩家可修改；默认「毛茸茸的家」 */
+  homeName: string;
+
   coins: number;
   inventory: Record<string, number>;
   hasToy: boolean;

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { addPet, advance, createPet, makeInitialState, runCatchUp, endAbsence, stageOf, absenceInfo } from '../src/core/sim';
 import * as A from '../src/core/actions';
+import { hydrateState } from '../src/core/save';
 import { DAY, HOUR, MIN, ABSENCE_LIMIT_MS } from '../src/core/types';
 import type { GameState, Pet, SpeciesId, TagId } from '../src/core/types';
 
@@ -549,5 +550,31 @@ describe('多宠：关系与环境', () => {
     s.lastSeenAt = T0 + 2 * HOUR;
     advance(s, T0 + 2 * HOUR);
     expect(s.pets.length).toBe(5);
+  });
+});
+
+describe('家的名字', () => {
+  it('默认叫毛茸茸的家，可以改名并校验', () => {
+    const s = fresh();
+    expect(s.homeName).toBe('毛茸茸的家');
+    expect(A.renameHome(s, '  橘猫之家  ').ok).toBe(true);
+    expect(s.homeName).toBe('橘猫之家');
+    expect(A.renameHome(s, '   ').ok).toBe(false);
+    expect(A.renameHome(s, '一二三四五六七八九').ok).toBe(false);
+    expect(s.homeName).toBe('橘猫之家');
+    // 没变化时也算成功，但不重复记日志
+    const before = s.timeline.length;
+    expect(A.renameHome(s, '橘猫之家').ok).toBe(true);
+    expect(s.timeline.length).toBe(before);
+  });
+
+  it('旧存档缺 homeName 时回填默认名', () => {
+    const s = fresh();
+    const raw: any = JSON.parse(JSON.stringify(s));
+    delete raw.homeName;
+    const re = hydrateState(raw);
+    expect(re?.homeName).toBe('毛茸茸的家');
+    raw.homeName = '  ';
+    expect(hydrateState(raw)?.homeName).toBe('毛茸茸的家');
   });
 });

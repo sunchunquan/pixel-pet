@@ -1,4 +1,4 @@
-import { emptyAbsence, makeInitialState, SAVE_VERSION } from './sim';
+import { DEFAULT_HOME_NAME, emptyAbsence, makeInitialState, SAVE_VERSION } from './sim';
 import { newSeed } from './rng';
 import type { GameState } from './types';
 
@@ -65,6 +65,7 @@ export function hydrateState(raw: any): GameState | null {
     timeline: Array.isArray(raw.timeline) ? raw.timeline : [],
   };
   s.version = SAVE_VERSION;
+  if (typeof s.homeName !== 'string' || !s.homeName.trim()) s.homeName = DEFAULT_HOME_NAME;
   for (const p of s.pets) {
     if (!p.relations) p.relations = {};
     if (!p.events) p.events = [];
