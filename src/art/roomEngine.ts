@@ -87,12 +87,15 @@ export class RoomEngine {
     this.fit();
   }
 
-  /** 让 canvas 的 CSS 尺寸保持 180:250 的宽高比，占满可用空间 */
+  /** 让 canvas 的 CSS 尺寸保持 180:250 的宽高比，占满可用空间（扣掉舞台的内边距） */
   fit(): void {
     const parent = this.canvas.parentElement;
     if (!parent) return;
-    const pw = parent.clientWidth;
-    const ph = parent.clientHeight;
+    const cs = getComputedStyle(parent);
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    const pw = parent.clientWidth - padX;
+    const ph = parent.clientHeight - padY;
     if (pw <= 0 || ph <= 0) return;
     const ratio = ROOM_W / ROOM_H;
     let w = pw;

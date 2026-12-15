@@ -185,14 +185,25 @@ function petFace(pet: Pick<Pet, 'breedId' | 'illnesses'>): string {
   return spriteUrlByBreed(pet.breedId, 'sit', 0, { sick: (pet.illnesses?.length ?? 0) > 0, scale: 2 });
 }
 
+const sideTipEl = h(
+  'div',
+  { class: 'side-tip' },
+  h('b', {}, '💡 小提示'),
+  h('div', {}, '点房间里的宠物：喂食、喝水、摸摸、玩耍、清洁、教导；点中间头像看完整档案。'),
+  h('div', {}, '点左上角家的名字可以给家改名；右上角书页是纪念册，齿轮里能导出存档。'),
+  h('div', {}, '时间跟着现实走，离线也会继续；长时间不回来又没托付，毛孩子真的会离开。'),
+);
+
 function renderPetStrip(now: number): void {
   const sc = petstripEl.scrollLeft;
   petstripEl.replaceChildren();
   if (!state.pets.length) {
     petstripEl.appendChild(h('div', { class: 'pet-empty' }, '家里还空荡荡的——点下方「领养」接一只毛孩子回家吧。'));
+    petstripEl.appendChild(sideTipEl);
     return;
   }
   for (const p of state.pets) petstripEl.appendChild(petCard(p, now));
+  petstripEl.appendChild(sideTipEl);
   petstripEl.scrollLeft = sc;
 }
 
