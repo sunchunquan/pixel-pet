@@ -1,0 +1,22 @@
+{
+  "name": "pixel-pet",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "毛茸茸的家 · 像素养宠网页小游戏",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "art": "tsx scripts/art-preview.ts"
+  },
+  "devDependencies": {
+    "@types/pngjs": "^6.0.5",
+    "pngjs": "^7.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vite": "^6.3.5",
+    "vitest": "^3.2.4"
+  }
+}
