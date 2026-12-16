@@ -1,5 +1,6 @@
 import { BREEDS, ILLNESSES, ITEMS, JOBS, SERVICES, SPECIES } from './data';
 import { chance, pickOne, randRange, weightedIndex } from './rng';
+import { isOwnerLook, ownerLookDef, SOFA_CLEAN_ENOUGH, SOFA_WIPE_CD_MS, SOFA_WIPE_GAIN } from './owner';
 import {
   addPet,
   clamp,
@@ -464,6 +465,42 @@ export function renameHome(state: GameState, raw: string): ActionResult {
   state.homeName = name;
   logEvent(state, null, 'info', `这个家改名叫「${name}」了。`);
   return ok(`这个家以后就叫「${name}」了。`);
+}
+
+// ============================================================
+// 主人与沙发
+// ============================================================
+
+export function renameOwner(state: GameState, raw: string): ActionResult {
+  const name = raw.replace(/\s+/g, ' ').trim();
+  if (!name) return fail('主人的名字不能为空。');
+  if (name.length > 8) return fail('名字最多 8 个字。');
+  if (name === state.owner.name) return ok('主人的名字没有变化。', 'info');
+  const old = state.owner.name;
+  state.owner.name = name;
+  logEvent(state, null, 'info', `「${old}」改名叫「${name}」了——是房间里的主人。`);
+  return ok(`以后就叫你「${name}」了。`);
+}
+
+export function setOwnerLook(state: GameState, look: string): ActionResult {
+  if (!isOwnerLook(look)) return fail('没有这套外观。');
+  const def = ownerLookDef(look);
+  if (state.owner.look === look) return ok(`已经穿着「${def.name}」了。`, 'info');
+  state.owner.look = look;
+  return ok(`主人换上了「${def.name}」。`);
+}
+
+/** 擦沙发：和现有 envClean 挂钩，沙发脏了会一起拖累家里环境 */
+export function wipeSofa(state: GameState, now: number): ActionResult {
+  const left = state.owner.lastWipeAt + SOFA_WIPE_CD_MS - now;
+  if (left > 0) return fail(`刚擦过沙发，${Math.ceil(left / 1000)} 秒后再来吧。`);
+  if (state.envClean >= SOFA_CLEAN_ENOUGH) return fail('沙发已经很干净了，不用再擦。');
+  state.owner.lastWipeAt = now;
+  const before = state.envClean;
+  state.envClean = clamp(state.envClean + SOFA_WIPE_GAIN);
+  const gain = Math.round(state.envClean - before);
+  logEvent(state, null, 'info', `你把沙发擦干净了，靠垫也拍了拍（环境清洁 +${gain}）。`, false);
+  return ok(`你把沙发擦得干干净净，靠垫也拍了拍（环境清洁 +${gain}）。`);
 }
 
 export function renamePet(state: GameState, petId: string, raw: string): ActionResult {

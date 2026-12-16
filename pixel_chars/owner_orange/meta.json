@@ -1,0 +1,17 @@
+{
+  "character": "owner_orange",
+  "desc": "暖橘卫衣 + 深棕短发（三套外观之一，第一套试点）",
+  "source": "nb3-pixel-character-craft / side_chibi_64 / side2 视角",
+  "generator": "hy-image-3.5（ImageGen 工具），ref1 1:1 1K，walk/idle 1×4 16:9 2K",
+  "locked_ref1": "raw/owner_orange_ref1.png",
+  "grid": { "cell_w": 48, "cell_h": 64, "foot_y": 60, "target_height": 56, "direction": "right（左向由引擎水平镜像）" },
+  "frames": { "stand": 1, "idle": 4, "walk": 4 },
+  "playback_ms": { "walk": 180, "idle": 260 },
+  "palette": "26 色共用调色板，外描边 #2c211c（与宠物精灵一致）",
+  "files": {
+    "stand": "strips/owner_orange_stand_R.png",
+    "idle": "strips/owner_orange_idle_R_1x4.png",
+    "walk": "strips/owner_orange_walk_R_1x4.png"
+  },
+  "extract_script": "pixel_chars/extract_side2.py"
+}

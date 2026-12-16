@@ -1,5 +1,6 @@
 import { DEFAULT_HOME_NAME, emptyAbsence, makeInitialState, SAVE_VERSION } from './sim';
 import { newSeed } from './rng';
+import { normalizeOwner } from './owner';
 import type { GameState } from './types';
 
 const DB_NAME = 'pixel-pet';
@@ -66,6 +67,7 @@ export function hydrateState(raw: any): GameState | null {
   };
   s.version = SAVE_VERSION;
   if (typeof s.homeName !== 'string' || !s.homeName.trim()) s.homeName = DEFAULT_HOME_NAME;
+  s.owner = normalizeOwner((raw as any).owner);
   for (const p of s.pets) {
     if (!p.relations) p.relations = {};
     if (!p.events) p.events = [];

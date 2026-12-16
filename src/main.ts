@@ -8,7 +8,10 @@ import { advance, isOvercrowded, makeInitialState, runCatchUp } from './core/sim
 import type { CatchUpReport } from './core/sim';
 import { ABSENCE_GAP_MS } from './core/types';
 import type { GameState, Pet } from './core/types';
+import { OWNER_ACT_MS, SOFA_CLEAN_ENOUGH, SOFA_DIRTY_ENVCLEAN, SOFA_WIPE_CD_MS } from './core/owner';
 import { RoomEngine } from './art/roomEngine';
+import type { OwnerArriveCmd, OwnerArriveResult } from './art/roomEngine';
+import { loadOwnerSprites } from './art/ownerSprites';
 import { clampNum, closeAllSheets, h, iconImg, rebuildAllSheets, spriteUrlByBreed, toast, topSheet } from './ui/dom';
 import {
   openAdopt,
@@ -189,8 +192,9 @@ const sideTipEl = h(
   'div',
   { class: 'side-tip' },
   h('b', {}, '💡 小提示'),
-  h('div', {}, '点房间里的宠物：喂食、喝水、摸摸、玩耍、清洁、教导；点中间头像看完整档案。'),
-  h('div', {}, '点左上角家的名字可以给家改名；右上角书页是纪念册，齿轮里能导出存档。'),
+  h('div', {}, '点房间里的宠物：主人会走过去照料（喂食、喝水、摸摸、玩耍、清洁、教导）；点中间头像看完整档案。'),
+  h('div', {}, '点地板或按 WASD / 方向键让主人走动；点左下角沙发可以坐下、起身或擦沙发；放着不管 25 秒主人会自己回去坐好。'),
+  h('div', {}, '点左上角家的名字可以给家改名；右上角书页是纪念册，齿轮里能换主人外观、改名和导出存档。'),
   h('div', {}, '时间跟着现实走，离线也会继续；长时间不回来又没托付，毛孩子真的会离开。'),
 );
 
@@ -229,14 +233,17 @@ function collectAlerts(now: number): AlertChip[] {
       out.push({ text: `💊 ${pet.name} 生病了`, cls: 'danger', onClick: () => openVet(ctx, pet.id) });
     }
   }
+  if (state.envClean < SOFA_DIRTY_ENVCLEAN) {
+    out.push({ text: '🛋️ 沙发脏了', cls: 'warn', onClick: () => requestWipeSofa() });
+  }
   for (const pet of home) {
     if (pet.needs.satiety < 25) {
-      out.push({ text: `🍚 ${pet.name} 饿了`, cls: 'warn', onClick: () => quickAction(pet.id, 'feed') });
+      out.push({ text: `🍚 ${pet.name} 饿了`, cls: 'warn', onClick: () => requestPetAction(pet.id, 'feed') });
     }
   }
   for (const pet of home) {
     if (pet.needs.hydration < 25) {
-      out.push({ text: `💧 ${pet.name} 渴了`, cls: 'warn', onClick: () => quickAction(pet.id, 'water') });
+      out.push({ text: `💧 ${pet.name} 渴了`, cls: 'warn', onClick: () => requestPetAction(pet.id, 'water') });
     }
   }
   for (const pet of home) {
@@ -251,7 +258,7 @@ function collectAlerts(now: number): AlertChip[] {
   }
   for (const pet of home) {
     if (pet.needs.cleanliness < 25) {
-      out.push({ text: `🛁 ${pet.name} 该清洁了`, cls: 'warn', onClick: () => quickAction(pet.id, 'clean') });
+      out.push({ text: `🛁 ${pet.name} 该清洁了`, cls: 'warn', onClick: () => requestPetAction(pet.id, 'clean') });
     }
   }
   if (home.length && state.envClean < 30) {
@@ -259,14 +266,14 @@ function collectAlerts(now: number): AlertChip[] {
       text: '🧹 家里有点脏了',
       cls: 'warn',
       onClick: () => {
-        if (home[0]) quickAction(home[0].id, 'clean');
+        if (home[0]) requestPetAction(home[0].id, 'clean');
       },
     });
   }
   if (isOvercrowded(state)) {
     out.push({ text: '🏠 家里太挤了', cls: 'danger', onClick: () => openAdopt(ctx) });
   }
-  return out.slice(0, 4);
+  return out.slice(0, 5);
 }
 
 function renderAlerts(now: number): void {
@@ -430,7 +437,7 @@ function openWheel(petId: string): void {
           title: act.label,
           onClick: (e: Event) => {
             e.stopPropagation();
-            quickAction(petId, act.id);
+            requestPetAction(petId, act.id);
           },
         },
         iconImg(act.icon),
@@ -443,9 +450,24 @@ function openWheel(petId: string): void {
   wheelEl = wrap;
 }
 
-function quickAction(petId: string, actId: string): void {
+// ============================================================
+// 主人行动：先走过去，到位才结算并演出
+// ============================================================
+
+/** 选了宠物动作：关掉轮盘，让主人走过去（到位后由 resolvePetAction 结算） */
+function requestPetAction(petId: string, actId: string): void {
   const pet = A.findPet(state, petId);
-  if (!pet) return;
+  if (!pet || pet.status !== 'home') return;
+  closeWheel();
+  closeSofaMenu();
+  activePetId = petId;
+  if (!engine.commandPetAction(petId, actId)) {
+    toast('主人正忙着这一步，等演出结束再试试。', 'info', 1500);
+  }
+}
+
+/** 主人走到宠物旁边了：此刻才真正结算数值，然后播放 0.9–1.2 秒演出 */
+function resolvePetAction(petId: string, actId: string): OwnerArriveResult {
   const now = Date.now();
   advance(state, now);
   state.lastSeenAt = now;
@@ -470,19 +492,131 @@ function quickAction(petId: string, actId: string): void {
       r = A.trainPet(state, petId, now);
       break;
     default:
-      return;
+      return { ok: false };
   }
   closeWheel();
+  activePetId = petId;
   if (r.ok) {
     if (actId === 'feed') engine.startEat(petId, now);
     else if (actId === 'pet' || actId === 'train') engine.burst(petId, 'heart', 5);
     else if (actId === 'play') engine.burst(petId, 'sparkle', 6);
     else if (actId === 'water' || actId === 'clean') engine.burst(petId, 'drop', 4);
-    showBubble(petId, r.msg, 3400);
   }
-  activePetId = petId;
+  showBubble(petId, r.msg, 3600);
   toast(r.msg, r.ok ? (r.kind ?? 'good') : 'warn');
   changed();
+  return { ok: r.ok, actMs: OWNER_ACT_MS[actId] ?? 900 };
+}
+
+/** 擦沙发：先预检（刚擦过 / 已经很干净就不折腾主人了） */
+function requestWipeSofa(): void {
+  closeWheel();
+  closeSofaMenu();
+  const now = Date.now();
+  advance(state, now);
+  state.lastSeenAt = now;
+  if (now - state.owner.lastWipeAt < SOFA_WIPE_CD_MS) {
+    toast(A.wipeSofa(state, now).msg, 'warn');
+    return;
+  }
+  if (state.envClean >= SOFA_CLEAN_ENOUGH) {
+    toast('沙发已经很干净了，不用再擦。', 'info');
+    return;
+  }
+  if (!engine.commandSofaWipe(now)) {
+    toast('主人正忙着这一步，等演出结束再试试。', 'info', 1500);
+  }
+}
+
+/** 主人走到沙发前了：结算擦沙发，并播放 1.2 秒演出 */
+function resolveSofaWipe(): OwnerArriveResult {
+  const now = Date.now();
+  advance(state, now);
+  state.lastSeenAt = now;
+  const r = A.wipeSofa(state, now);
+  toast(r.msg, r.ok ? 'good' : 'warn');
+  if (r.ok) engine.burstAt(29, 222, 'sparkle', 6);
+  changed();
+  return { ok: r.ok, actMs: OWNER_ACT_MS.sofaWipe };
+}
+
+// ============================================================
+// 沙发小菜单（点沙发弹出）
+// ============================================================
+let sofaMenuEl: HTMLElement | null = null;
+
+function closeSofaMenu(): void {
+  if (sofaMenuEl) {
+    sofaMenuEl.remove();
+    sofaMenuEl = null;
+  }
+}
+
+function openSofaMenu(clientX: number, clientY: number): void {
+  closeWheel();
+  closeSofaMenu();
+  dismissAllBubblesForMenu();
+  const sr = stageEl.getBoundingClientRect();
+  const anchor = engine.roomToClient(29, 212);
+  const ax = clamp(anchor.x - sr.left, 78, Math.max(78, sr.width - 78));
+  const ay = clamp(anchor.y - sr.top, 112, Math.max(112, sr.height - 16));
+  const wrap = h('div', { class: 'sofa-menu', style: { left: `${ax}px`, top: `${ay}px` } });
+  wrap.addEventListener('click', (e) => e.stopPropagation());
+  wrap.addEventListener('pointerdown', (e) => e.stopPropagation());
+  const sitting = engine.ownerSitting;
+  const dirty = state.envClean < SOFA_DIRTY_ENVCLEAN;
+  wrap.appendChild(h('div', { class: 'sofa-menu-title' }, '🛋️ 沙发'));
+  if (sitting) {
+    wrap.appendChild(
+      h(
+        'button',
+        {
+          class: 'sbtn',
+          onClick: () => {
+            closeSofaMenu();
+            engine.ownerStand();
+          },
+        },
+        '🚶 起身',
+      ),
+    );
+  } else {
+    wrap.appendChild(
+      h(
+        'button',
+        {
+          class: 'sbtn',
+          onClick: () => {
+            closeSofaMenu();
+            if (!engine.commandSofaSit()) toast('主人正忙着这一步，等演出结束再试试。', 'info', 1500);
+          },
+        },
+        '🪑 坐下',
+      ),
+    );
+  }
+  wrap.appendChild(
+    h(
+      'button',
+      {
+        class: `sbtn${dirty ? ' dirty' : ''}`,
+        onClick: () => {
+          closeSofaMenu();
+          requestWipeSofa();
+        },
+      },
+      dirty ? '🧽 擦沙发（有点脏）' : '🧽 擦沙发',
+    ),
+  );
+  stageEl.appendChild(wrap);
+  sofaMenuEl = wrap;
+  void clientX;
+  void clientY;
+}
+
+function dismissAllBubblesForMenu(): void {
+  // 打开沙发菜单时收起挡在旁边的气泡
+  for (const petId of [...bubbles.keys()]) dismissBubble(petId);
 }
 
 // ============================================================
@@ -490,6 +624,7 @@ function quickAction(petId: string, actId: string): void {
 // ============================================================
 function syncEngine(): void {
   engine.sync(state.pets, Date.now());
+  engine.setOwnerLook(state.owner.look);
 }
 
 function renderAll(): void {
@@ -536,7 +671,9 @@ function handleReturn(): void {
   const rep = syncOffline();
   activePetId = null;
   closeWheel();
+  closeSofaMenu();
   clearBubbles();
+  engine.forceSit();
   renderAll();
   void saveState(state);
   if (rep) {
@@ -553,9 +690,11 @@ function replaceState(s: GameState): void {
   ctx.state = s;
   closeAllSheets();
   closeWheel();
+  closeSofaMenu();
   clearBubbles();
   activePetId = null;
   const rep = syncOffline();
+  engine.forceSit();
   renderAll();
   void saveState(state);
   if (!state.seeded) openOnboarding(ctx);
@@ -571,8 +710,10 @@ function resetGame(): void {
   ctx.state = state;
   closeAllSheets();
   closeWheel();
+  closeSofaMenu();
   clearBubbles();
   activePetId = null;
+  engine.forceSit();
   renderAll();
   void saveState(state);
   openOnboarding(ctx);
@@ -583,11 +724,81 @@ function resetGame(): void {
 // ============================================================
 canvas.addEventListener('click', (e) => {
   const petId = engine.hitTest(e.clientX, e.clientY);
-  if (petId) openWheel(petId);
-  else closeWheel();
+  if (petId) {
+    closeSofaMenu();
+    openWheel(petId);
+    return;
+  }
+  if (engine.hitSofa(e.clientX, e.clientY)) {
+    openSofaMenu(e.clientX, e.clientY);
+    return;
+  }
+  closeWheel();
+  closeSofaMenu();
+  const pt = engine.clientToLogic(e.clientX, e.clientY);
+  engine.moveTo(pt.x, pt.y);
 });
 stageEl.addEventListener('click', (e) => {
-  if (e.target === stageEl) closeWheel();
+  if (e.target === stageEl) {
+    closeWheel();
+    closeSofaMenu();
+  }
+});
+
+// ============================================================
+// 键盘：方向键 / WASD 控制主人走动
+// ============================================================
+const pressedKeys = new Set<string>();
+const KEY_DIRS: Record<string, [number, number]> = {
+  arrowup: [0, -1],
+  w: [0, -1],
+  arrowdown: [0, 1],
+  s: [0, 1],
+  arrowleft: [-1, 0],
+  a: [-1, 0],
+  arrowright: [1, 0],
+  d: [1, 0],
+};
+
+function applyKeys(): void {
+  let dx = 0;
+  let dy = 0;
+  for (const k of pressedKeys) {
+    const d = KEY_DIRS[k];
+    if (d) {
+      dx += d[0];
+      dy += d[1];
+    }
+  }
+  engine.setKeyDir(Math.sign(dx), Math.sign(dy));
+}
+
+function gameKeysBlocked(): boolean {
+  return !started || !!topSheet() || !!wheelEl || !!sofaMenuEl;
+}
+
+window.addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (!(k in KEY_DIRS)) return;
+  const t = e.target as HTMLElement | null;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (gameKeysBlocked()) return;
+  e.preventDefault();
+  if (!pressedKeys.has(k)) {
+    pressedKeys.add(k);
+    applyKeys();
+  }
+});
+window.addEventListener('keyup', (e) => {
+  const k = e.key.toLowerCase();
+  if (pressedKeys.delete(k)) applyKeys();
+});
+window.addEventListener('blur', () => {
+  if (pressedKeys.size) {
+    pressedKeys.clear();
+    engine.setKeyDir(0, 0);
+  }
 });
 
 // ============================================================
@@ -599,6 +810,7 @@ function frame(t: number): void {
   const dt = Math.min(0.05, Math.max(0, (t - lastFrame) / 1000));
   lastFrame = t;
   const now = Date.now();
+  engine.idlePaused = !!topSheet() || !!wheelEl || !!sofaMenuEl;
   engine.update(dt, now);
   engine.render(t, now, { envClean: state.envClean, hasFood: hasFoodInBowl() });
   updateBubblePositions();
@@ -695,6 +907,20 @@ async function boot(): Promise<void> {
     resetGame,
   };
 
+  engine.onOwnerArrive = (cmd: OwnerArriveCmd): OwnerArriveResult => {
+    if (cmd.kind === 'pet') return resolvePetAction(cmd.petId, cmd.actId);
+    if (cmd.kind === 'sofaWipe') return resolveSofaWipe();
+    return { ok: true };
+  };
+  engine.onOwnerSitChange = (sitting: boolean) => {
+    if (state) state.owner.sitting = sitting;
+  };
+  try {
+    engine.setOwnerSprites(await loadOwnerSprites());
+  } catch (err) {
+    console.error('主人精灵加载失败', err);
+  }
+
   let rep: CatchUpReport | null = null;
   try {
     rep = syncOffline();
@@ -702,6 +928,7 @@ async function boot(): Promise<void> {
     console.error('离线重放出错', err);
     rep = null;
   }
+  engine.forceSit();
   renderAll();
   engine.fit();
   if (!state.seeded) {

@@ -1,8 +1,21 @@
 import { withAlpha } from './pixel';
 import { PixelCanvas, C } from './pixel';
+import { sofaDirtCount } from '../core/owner';
 
 export const ROOM_W = 180;
 export const ROOM_H = 250;
+
+/** 左下角单人沙发（全家共用）：宽 50，靠背顶 y=200，前沿底 y=246 */
+export const SOFA = { x: 4, y: 200, w: 50, bottomY: 246, frontX: 29, frontFootY: 246.5 };
+/** 主人坐在沙发上的脚底坐标（脚被沙发前沿挡住，看起来像坐着） */
+export const SOFA_OWNER_SLOT: [number, number] = [29, 238];
+/** 宠物在沙发上的两个窝位（左 / 右） */
+export const SOFA_PET_SLOTS: [number, number][] = [
+  [15, 233],
+  [43, 233],
+];
+/** 食盆前宠物吃饭站的位置（餐垫已右移到中下） */
+export const FOOD_SPOT = { x: 96, y: 244 };
 
 /** 圆角矩形（像素风） */
 export function roundRect(pc: PixelCanvas, x: number, y: number, w: number, h: number, r: number, color: string | [number, number, number, number]): void {
@@ -252,22 +265,22 @@ export function renderRoomBase(): PixelCanvas {
   pc.circle(89, 131, 2.3, '#5fa66a');
   pc.set(84, 121, '#a8dcab');
 
-  // ---------- 餐垫与碗 ----------
-  roundRect(pc, 6, 216, 58, 26, 7, '#9dbb8d');
-  roundRect(pc, 9, 219, 52, 20, 5, '#c2dbb2');
-  for (let x = 14; x < 58; x += 6) pc.rect(x, 220, 1, 18, '#b3d0a2');
+  // ---------- 餐垫与碗（右移到中下，给左下角的沙发让位） ----------
+  roundRect(pc, 66, 231, 56, 18, 6, '#9dbb8d');
+  roundRect(pc, 69, 233, 50, 14, 4, '#c2dbb2');
+  for (let x = 74; x < 116; x += 6) pc.rect(x, 234, 1, 12, '#b3d0a2');
   // 食盆
-  pc.ellipse(23, 233, 8.5, 4.4, '#c9704f');
-  pc.ellipse(23, 230.5, 9.5, 5.2, '#e98f6e');
-  pc.ellipse(23, 228.5, 9.2, 3.0, '#f6b39a');
-  pc.ellipse(23, 228.5, 7.0, 1.9, '#7a4034');
-  pc.set(19, 227, '#ffd9c4');
+  pc.ellipse(82, 243, 8.2, 4.2, '#c9704f');
+  pc.ellipse(82, 240.5, 9.2, 5.0, '#e98f6e');
+  pc.ellipse(82, 238.5, 8.8, 2.9, '#f6b39a');
+  pc.ellipse(82, 238.5, 6.6, 1.8, '#7a4034');
+  pc.set(78, 237, '#ffd9c4');
   // 水碗
-  pc.ellipse(48, 234, 7.5, 4.0, '#4f84b0');
-  pc.ellipse(48, 231.5, 8.4, 4.6, '#6fa8d6');
-  pc.ellipse(48, 229.5, 8.0, 2.7, '#b7d8f0');
-  pc.ellipse(48, 229.5, 6.0, 1.7, '#4f8fc6');
-  pc.set(44, 228, '#cfe8fa');
+  pc.ellipse(104, 244, 7.2, 4.0, '#4f84b0');
+  pc.ellipse(104, 241.5, 8.0, 4.6, '#6fa8d6');
+  pc.ellipse(104, 239.5, 7.6, 2.7, '#b7d8f0');
+  pc.ellipse(104, 239.5, 5.6, 1.6, '#4f8fc6');
+  pc.set(100, 238, '#cfe8fa');
 
   // ---------- 砂盆 ----------
   roundRect(pc, 124, 215, 46, 26, 5, '#7f95b3');
@@ -284,7 +297,114 @@ export function renderRoomBase(): PixelCanvas {
   pc.rect(168, 205, 2, 14, '#8a5d3b');
   roundRect(pc, 165, 202, 8, 5, 1, '#b0b6c4');
 
+  // ---------- 左下角单人沙发（后半层：靠背与座面） ----------
+  drawSofaBack(pc);
+
   return pc;
+}
+
+// -------------------- 沙发 --------------------
+
+function drawSofaBack(pc: PixelCanvas): void {
+  // 靠背外框
+  roundRect(pc, 8, 200, 42, 30, 7, '#559089');
+  roundRect(pc, 9, 201, 40, 2, 1, '#7fb7ad');
+  // 靠背软垫
+  roundRect(pc, 12, 205, 34, 20, 5, '#6fada4');
+  pc.rect(15, 206, 28, 1, '#8cc2b8');
+  // 拉扣与小缝线
+  pc.rect(22, 207, 1, 17, '#5b9a92');
+  pc.rect(36, 207, 1, 17, '#5b9a92');
+  for (const by of [211, 219]) {
+    pc.set(29, by, '#4a8780');
+    pc.set(30, by, '#8cc2b8');
+    pc.set(29, by + 1, '#4a8780');
+  }
+  // 座面（靠背与前沿之间露出的坐垫上表面）
+  pc.rect(10, 224, 38, 4, '#86bdb3');
+  pc.rect(12, 224, 34, 1, '#a3d1c7');
+  pc.rect(10, 227, 38, 1, '#5b9a92');
+}
+
+/** 沙发前半层：扶手、坐垫前沿、沙发脚。画在“坐在沙发上的角色/宠物”之后，形成遮挡 */
+export function drawSofaFront(pc: PixelCanvas): void {
+  // 沙发底下的地板投影
+  pc.rect(5, 243, 48, 2, withAlpha('#4a2e1f', 0.26));
+  // 沙发脚
+  pc.rect(8, 244, 4, 2, '#6b4a34');
+  pc.rect(47, 244, 4, 2, '#6b4a34');
+  pc.set(8, 244, '#8a6247');
+  pc.set(47, 244, '#8a6247');
+  // 坐垫前沿
+  roundRect(pc, 11, 228, 36, 15, 3, '#6fada4');
+  pc.rect(13, 228, 32, 1, '#9ccdc4');
+  pc.rect(12, 240, 34, 2, '#559089');
+  pc.rect(13, 242, 32, 1, '#447d76');
+  // 左扶手
+  roundRect(pc, 4, 213, 9, 31, 4, '#559089');
+  roundRect(pc, 6, 214, 5, 2, 1, '#86bdb3');
+  pc.set(6, 216, '#a3d1c7');
+  pc.set(7, 216, '#a3d1c7');
+  pc.set(8, 216, '#8cc2b8');
+  pc.rect(4, 228, 1, 15, '#447d76');
+  pc.rect(5, 229, 8, 1, '#3f7670');
+  pc.rect(4, 241, 9, 2, '#447d76');
+  // 右扶手
+  roundRect(pc, 46, 213, 9, 31, 4, '#559089');
+  roundRect(pc, 48, 214, 5, 2, 1, '#86bdb3');
+  pc.set(48, 216, '#a3d1c7');
+  pc.set(49, 216, '#a3d1c7');
+  pc.set(50, 216, '#8cc2b8');
+  pc.rect(54, 228, 1, 15, '#447d76');
+  pc.rect(46, 229, 8, 1, '#3f7670');
+  pc.rect(46, 241, 9, 2, '#447d76');
+}
+
+const SOFA_DIRT_POS: [number, number][] = [
+  // 坐垫前沿
+  [13, 232],
+  [19, 236],
+  [25, 233],
+  [31, 238],
+  [37, 234],
+  [43, 237],
+  [16, 239],
+  [40, 231],
+  // 扶手
+  [6, 218],
+  [8, 234],
+  [49, 221],
+  [51, 236],
+  // 靠背两角
+  [12, 207],
+  [44, 204],
+  [14, 211],
+  [43, 209],
+];
+
+/** 沙发脏污（跟着 envClean 走）：污点 + 太脏时冒臭气。在沙发前半层之后调用 */
+export function drawSofaDirt(pc: PixelCanvas, envClean: number, now: number): void {
+  const n = sofaDirtCount(envClean);
+  for (let i = 0; i < n; i++) {
+    const [x, y] = SOFA_DIRT_POS[i];
+    pc.set(x, y, '#8a7458');
+    pc.set(x + 1, y, '#6f5d49');
+    pc.set(x, y + 1, '#a89372');
+    pc.set(x + 1, y + 1, '#7d6b55');
+    pc.set(x + 2, y + 1, '#9a8468');
+  }
+  if (envClean < 28) {
+    const phase = Math.floor(now / 260) % 6;
+    for (let i = 0; i < 3; i++) {
+      const baseX = 15 + i * 13;
+      for (let k = 0; k < 5; k++) {
+        const yy = 198 - k - ((phase + i * 2) % 4);
+        const xx = baseX + Math.round(Math.sin((k + phase + i * 3) * 0.9) * 1.6);
+        pc.set(xx, yy, withAlpha('#8fae7e', 0.85 - k * 0.12));
+        pc.set(xx, yy - 1, withAlpha('#8fae7e', 0.5 - k * 0.08));
+      }
+    }
+  }
 }
 
 // -------------------- 动态装饰 --------------------
@@ -311,22 +431,22 @@ export function drawRoomDynamic(pc: PixelCanvas, opts: { now: number; envClean: 
   // 食盆里的粮
   if (hasFood) {
     const dots: [number, number][] = [
-      [19, 228],
-      [22, 227],
-      [25, 228],
-      [21, 229],
-      [24, 229],
-      [26, 227],
-      [20, 227],
+      [78, 238],
+      [81, 237],
+      [84, 238],
+      [80, 239],
+      [83, 239],
+      [85, 237],
+      [79, 237],
     ];
     for (const [x, y] of dots) pc.set(x, y, '#a9714a');
     for (const [x, y] of dots) if ((x + y) % 2 === 0) pc.set(x, y + 0, '#c98a5a');
-    pc.set(23, 228, '#7d5638');
+    pc.set(82, 238, '#7d5638');
   }
   // 水碗反光
   const shimmer = [0, 3, 6, 9][frame % 4];
-  pc.set(44 + shimmer * 0.4, 229, '#ffffff');
-  pc.set(49 - shimmer * 0.3, 230, '#d6ecfc');
+  pc.set(100 + shimmer * 0.4, 239, '#ffffff');
+  pc.set(105 - shimmer * 0.3, 240, '#d6ecfc');
 
   // 砂盆脏污
   const dirtCount = envClean < 28 ? 16 : envClean < 55 ? 8 : envClean < 75 ? 3 : 0;

@@ -8,6 +8,7 @@ import {
   SPECIES,
 } from './data';
 import { chance, pickOne, rand, randInt, randRange, uid, weightedIndex } from './rng';
+import { DEFAULT_OWNER_NAME } from './owner';
 import {
   ABSENCE_GAP_MS,
   ABSENCE_LIMIT_MS,
@@ -109,6 +110,7 @@ export function makeInitialState(now: number, seed: number): GameState {
     lastSeenAt: now,
     createdAt: now,
     homeName: DEFAULT_HOME_NAME,
+    owner: { name: DEFAULT_OWNER_NAME, look: 'orange', sitting: true, lastWipeAt: 0 },
     coins: 120,
     inventory: { litter: 2, cat_food: 1 },
     hasToy: false,
@@ -658,6 +660,8 @@ function updatePet(state: GameState, pet: Pet, t: number, dtH: number, absence: 
       (o) => o.id !== pet.id && o.status === 'home' && (pet.relations[o.id]?.bond ?? 0) >= 40,
     ).length;
     if (companions > 0) moodDrain -= 0.8;
+    // 主人坐在沙发上时，醒着的宠物能窝在旁边：心情掉得更慢（黏人的小家伙更明显）
+    if (state.owner?.sitting) moodDrain -= 0.7 + (tags.has('affectionate') ? 0.3 : 0);
     n.satiety = clamp(n.satiety - satDrain * dtH);
     n.hydration = clamp(n.hydration - hydDrain * dtH);
     n.cleanliness = clamp(n.cleanliness - cleanDrain * dtH);

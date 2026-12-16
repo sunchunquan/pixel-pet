@@ -13,6 +13,8 @@ import {
 } from '../core/data';
 import { absenceInfo, ageDays, DEFAULT_HOME_NAME, findMateFor, relationLabel, STAGE_NAME, stageOf } from '../core/sim';
 import { statusSummary } from '../core/dialogue';
+import { DEFAULT_OWNER_NAME, OWNER_LOOKS } from '../core/owner';
+import { OWNER_PREVIEW_URL } from '../art/ownerSprites';
 import { exportState, importState } from '../core/save';
 import type { GameState, JobDef, Pet, ServiceDef, SimEvent, SpeciesId, Stage } from '../core/types';
 import {
@@ -1126,6 +1128,43 @@ export function openMealSheet(ctx: Ctx, petId: string): void {
 // 设置
 // ============================================================
 
+function lookPicker(state: GameState, onPick: (id: string) => void): HTMLElement {
+  return h(
+    'div',
+    { class: 'look-grid' },
+    OWNER_LOOKS.map((l) =>
+      h(
+        'button',
+        { class: `look-cell${state.owner.look === l.id ? ' on' : ''}`, title: l.desc, onClick: () => onPick(l.id) },
+        h('span', { class: 'look-pic' }, h('img', { src: OWNER_PREVIEW_URL[l.id], alt: '', class: 'px' })),
+        h('b', {}, l.name),
+        h('small', {}, l.desc),
+        h(
+          'span',
+          { class: 'look-swatches' },
+          l.swatch.map((c) => h('i', { style: { background: c } })),
+        ),
+      ),
+    ),
+  );
+}
+
+export function openRenameOwner(ctx: Ctx): void {
+  const cur = ctx.state.owner.name || DEFAULT_OWNER_NAME;
+  void promptDialog({
+    title: '给主人改个名字',
+    label: '怎么称呼你（最多 8 个字）',
+    value: cur,
+    okText: '保存',
+    maxLength: 8,
+  }).then((v) => {
+    if (v === null) return;
+    const r = A.renameOwner(ctx.state, v);
+    toast(r.msg, r.ok ? 'good' : 'warn');
+    if (r.ok) ctx.changed();
+  });
+}
+
 export function openRenameHome(ctx: Ctx): void {
   const cur = ctx.state.homeName || DEFAULT_HOME_NAME;
   void promptDialog({
@@ -1170,6 +1209,24 @@ export function openSettings(ctx: Ctx): void {
             h('b', { style: { fontSize: '13px' } }, state.homeName || DEFAULT_HOME_NAME),
             h('button', { class: 'btn small', onClick: () => openRenameHome(ctx) }, '修改名字'),
           ),
+        ),
+        h(
+          'div',
+          { class: 'card' },
+          h('h3', {}, '🙋 房间里的主人'),
+          h('p', {}, '主人会一直在房间里陪着你：点地板或按 WASD / 方向键走动，点宠物选动作他会走过去照料；他坐在沙发上时，宠物会自己窝到旁边来，心情也掉得更慢。'),
+          h(
+            'div',
+            { class: 'switch-row' },
+            h('b', { style: { fontSize: '13px' } }, state.owner.name || DEFAULT_OWNER_NAME),
+            h('button', { class: 'btn small', onClick: () => openRenameOwner(ctx) }, '改名字'),
+          ),
+          h('div', { style: { height: '8px' } }),
+          lookPicker(state, (id) => {
+            const r = A.setOwnerLook(state, id);
+            toast(r.msg, r.ok ? 'good' : 'info');
+            if (r.ok) ctx.changed();
+          }),
         ),
         h(
           'div',
@@ -1443,6 +1500,19 @@ export function openOnboarding(ctx: Ctx): void {
           h('div', {}, '⚠️ 连续 7 天不回来、也没托付人照看：生病不治会病死，饿到极点会离家出走——真的会失去它。'),
           h('div', {}, '🏠 最多同养 4 只，猫、狗、兔可以一起长大、发情、生宝宝，也会吃醋、打架、慢慢变成伙伴。'),
           h('div', {}, '💰 每天签到领家用；钱不够就去接零工。'),
+        ),
+        h(
+          'div',
+          { class: 'card', style: { background: '#fff6d6' } },
+          h('h3', {}, '🙋 先挑一套今天想穿的衣服'),
+          h('p', {}, '你也是这个家的一员：房间里的主人会替你照顾毛孩子。三套外观开局任选一套，以后随时能在设置里换。'),
+          lookPicker(ctx.state, (id) => {
+            const r = A.setOwnerLook(ctx.state, id);
+            if (r.ok) {
+              toast(r.msg, 'good');
+              ctx.changed();
+            }
+          }),
         ),
         form(hd),
       );

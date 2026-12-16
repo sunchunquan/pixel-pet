@@ -168,6 +168,18 @@ export interface DeathInfo {
 
 export type PetStatus = 'home' | 'boarding' | 'gone';
 
+/** 主人（玩家角色）的三套外观 */
+export type OwnerLookId = 'orange' | 'cream' | 'apron';
+
+export interface OwnerState {
+  name: string;
+  look: OwnerLookId;
+  /** 是否正坐在沙发上（模拟层据此给“窝在旁边”的宠物心情加成） */
+  sitting: boolean;
+  /** 上次擦沙发的时间（冷却用） */
+  lastWipeAt: number;
+}
+
 export interface Needs {
   satiety: number;
   hydration: number;
@@ -247,6 +259,9 @@ export interface GameState {
 
   /** 家的名字，玩家可修改；默认「毛茸茸的家」 */
   homeName: string;
+
+  /** 房间里的主人：名字 / 外观 / 是否坐在沙发上 */
+  owner: OwnerState;
 
   coins: number;
   inventory: Record<string, number>;

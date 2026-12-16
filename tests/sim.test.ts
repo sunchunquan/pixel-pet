@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { addPet, advance, createPet, makeInitialState, runCatchUp, endAbsence, stageOf, absenceInfo } from '../src/core/sim';
 import * as A from '../src/core/actions';
 import { hydrateState } from '../src/core/save';
+import { DEFAULT_OWNER_NAME, SOFA_WIPE_CD_MS, sofaDirtCount } from '../src/core/owner';
 import { DAY, HOUR, MIN, ABSENCE_LIMIT_MS } from '../src/core/types';
 import type { GameState, Pet, SpeciesId, TagId } from '../src/core/types';
 
@@ -576,5 +577,92 @@ describe('家的名字', () => {
     expect(re?.homeName).toBe('毛茸茸的家');
     raw.homeName = '  ';
     expect(hydrateState(raw)?.homeName).toBe('毛茸茸的家');
+  });
+});
+
+describe('主人与沙发', () => {
+  it('新档默认主人：叫「主人」、暖橘卫衣、坐在沙发上', () => {
+    const s = fresh();
+    expect(s.owner).toEqual({ name: DEFAULT_OWNER_NAME, look: 'orange', sitting: true, lastWipeAt: 0 });
+  });
+
+  it('旧存档缺 owner 或字段非法时回填默认值', () => {
+    const raw: any = JSON.parse(JSON.stringify(fresh()));
+    delete raw.owner;
+    expect(hydrateState(raw)?.owner).toEqual({ name: DEFAULT_OWNER_NAME, look: 'orange', sitting: true, lastWipeAt: 0 });
+    raw.owner = { name: '  小橘  ', look: 'nope', sitting: false, lastWipeAt: 'x' };
+    expect(hydrateState(raw)?.owner).toEqual({ name: '小橘', look: 'orange', sitting: false, lastWipeAt: 0 });
+    raw.owner = { name: '一二三四五六七八九十', look: 'apron', sitting: true, lastWipeAt: 123 };
+    expect(hydrateState(raw)?.owner).toEqual({ name: '一二三四五六七八', look: 'apron', sitting: true, lastWipeAt: 123 });
+  });
+
+  it('主人可以改名、换外观，并做校验', () => {
+    const s = fresh();
+    expect(A.renameOwner(s, '  阿橘  ').ok).toBe(true);
+    expect(s.owner.name).toBe('阿橘');
+    expect(A.renameOwner(s, '   ').ok).toBe(false);
+    expect(A.renameOwner(s, '一二三四五六七八九').ok).toBe(false);
+    expect(s.owner.name).toBe('阿橘');
+    expect(A.setOwnerLook(s, 'cream').ok).toBe(true);
+    expect(s.owner.look).toBe('cream');
+    expect(A.setOwnerLook(s, 'apron').ok).toBe(true);
+    expect(s.owner.look).toBe('apron');
+    expect(A.setOwnerLook(s, 'unknown').ok).toBe(false);
+    expect(s.owner.look).toBe('apron');
+  });
+
+  it('擦沙发：提升 envClean、有冷却、够干净时不再让擦', () => {
+    const s = fresh();
+    s.envClean = 40;
+    const r = A.wipeSofa(s, T0);
+    expect(r.ok).toBe(true);
+    expect(s.envClean).toBe(58);
+    expect(s.owner.lastWipeAt).toBe(T0);
+    // 冷却期内不能再擦
+    expect(A.wipeSofa(s, T0 + 1000).ok).toBe(false);
+    expect(s.envClean).toBe(58);
+    // 冷却结束后可以再擦，直到够干净
+    const t1 = T0 + SOFA_WIPE_CD_MS + 1;
+    expect(A.wipeSofa(s, t1).ok).toBe(true);
+    expect(s.envClean).toBe(76);
+    const t2 = t1 + SOFA_WIPE_CD_MS + 1;
+    expect(A.wipeSofa(s, t2).ok).toBe(true);
+    expect(s.envClean).toBe(94);
+    const t3 = t2 + SOFA_WIPE_CD_MS + 1;
+    expect(A.wipeSofa(s, t3).ok).toBe(false);
+    expect(s.envClean).toBe(94);
+  });
+
+  it('沙发脏污随 envClean 分级（并入现有环境清洁）', () => {
+    expect(sofaDirtCount(90)).toBe(0);
+    expect(sofaDirtCount(74)).toBe(3);
+    expect(sofaDirtCount(54)).toBe(8);
+    expect(sofaDirtCount(27)).toBe(16);
+  });
+
+  it('主人坐在沙发上时，清醒的宠物心情掉得更慢', () => {
+    const mk = (sitting: boolean) => {
+      const s = fresh();
+      s.owner.sitting = sitting;
+      const p = newPet(s, 'cat', { name: '橘子', tags: ['glutton'] });
+      p.needs = { satiety: 90, hydration: 90, cleanliness: 90, mood: 90, energy: 90, health: 100 };
+      return s;
+    };
+    const sit = mk(true);
+    const away = mk(false);
+    for (let i = 0; i < 36; i++) {
+      const t = T0 + (i + 1) * 5 * MIN;
+      sit.lastSeenAt = t;
+      away.lastSeenAt = t;
+      advance(sit, t);
+      advance(away, t);
+    }
+    const moodSit = sit.pets[0].needs.mood;
+    const moodAway = away.pets[0].needs.mood;
+    expect(moodAway).toBeLessThan(90);
+    expect(moodSit).toBeGreaterThan(moodAway + 1.5);
+    // 除了心情，其余需求完全一致（没有偷偷改别的数值）
+    expect(sit.pets[0].needs.satiety).toBeCloseTo(away.pets[0].needs.satiety, 6);
+    expect(sit.pets[0].needs.energy).toBeCloseTo(away.pets[0].needs.energy, 6);
   });
 });

@@ -1,0 +1,99 @@
+{
+  "character": "owner_apron",
+  "desc": "灰蓝衬衫 + 米色围裙 + 丸子头（三套外观之三）",
+  "source": "nb3-pixel-character-craft / side_chibi_64 / side2 视角",
+  "generator": "hy-image-3.5（ImageGen 工具），ref1 1:1 1K，walk/idle 1×4 16:9 2K",
+  "locked_ref1": "raw/owner_apron_ref1.png",
+  "grid": {
+    "cell_w": 48,
+    "cell_h": 64,
+    "foot_y": 60,
+    "target_height": 56,
+    "direction": "right（左向由引擎水平镜像）"
+  },
+  "frames": {
+    "stand": 1,
+    "idle": 4,
+    "walk": 4
+  },
+  "playback_ms": {
+    "walk": 180,
+    "idle": 260
+  },
+  "palette": "26 色共用调色板，外描边 #2c211c（与宠物精灵一致）",
+  "files": {
+    "stand": "strips/owner_apron_stand_R.png",
+    "idle": "strips/owner_apron_idle_R_1x4.png",
+    "walk": "strips/owner_apron_walk_R_1x4.png"
+  },
+  "extract_script": "pixel_chars/extract_side2.py",
+  "extract_meta": {
+    "walk": {
+      "raw": "owner_apron_walk_raw.png",
+      "fit_mad": 13.94,
+      "pitch": 14.0,
+      "phase": [
+        2.8,
+        1.4
+      ],
+      "frame_h": [
+        71,
+        71,
+        71,
+        71
+      ],
+      "scale": 0.7887
+    },
+    "idle": {
+      "raw": "owner_apron_idle_raw.png",
+      "fit_mad": 12.59,
+      "pitch": 14.36,
+      "phase": [
+        2.87,
+        10.05
+      ],
+      "frame_h": [
+        59,
+        59,
+        58,
+        59
+      ],
+      "scale": 0.9492
+    },
+    "stand": {
+      "raw": "owner_apron_ref1.png",
+      "frame_h": [
+        56
+      ],
+      "scale": 1.0
+    }
+  },
+  "palette_colors": [
+    "#32241f",
+    "#583a34",
+    "#f9cdb9",
+    "#dbc3a5",
+    "#fffaf4",
+    "#dc9d8c",
+    "#8d949e",
+    "#af947c",
+    "#323c4b",
+    "#535963",
+    "#181713",
+    "#734b3a",
+    "#94684f",
+    "#6c757d",
+    "#fde1d1",
+    "#9facb0",
+    "#b77b42",
+    "#ded9df",
+    "#c5ac96",
+    "#bfbcc3",
+    "#f6afa1",
+    "#987e6a",
+    "#7a6d63",
+    "#c78461",
+    "#b06c5a",
+    "#dd9f63"
+  ]
+}

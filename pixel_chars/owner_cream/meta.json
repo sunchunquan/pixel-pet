@@ -1,0 +1,99 @@
+{
+  "character": "owner_cream",
+  "desc": "米白开衫 + 深栗低马尾（三套外观之二）",
+  "source": "nb3-pixel-character-craft / side_chibi_64 / side2 视角",
+  "generator": "hy-image-3.5（ImageGen 工具），ref1 1:1 1K，walk/idle 1×4 16:9 2K",
+  "locked_ref1": "raw/owner_cream_ref1.png",
+  "grid": {
+    "cell_w": 48,
+    "cell_h": 64,
+    "foot_y": 60,
+    "target_height": 56,
+    "direction": "right（左向由引擎水平镜像）"
+  },
+  "frames": {
+    "stand": 1,
+    "idle": 4,
+    "walk": 4
+  },
+  "playback_ms": {
+    "walk": 180,
+    "idle": 260
+  },
+  "palette": "26 色共用调色板，外描边 #2c211c（与宠物精灵一致）",
+  "files": {
+    "stand": "strips/owner_cream_stand_R.png",
+    "idle": "strips/owner_cream_idle_R_1x4.png",
+    "walk": "strips/owner_cream_walk_R_1x4.png"
+  },
+  "extract_script": "pixel_chars/extract_side2.py",
+  "extract_meta": {
+    "walk": {
+      "raw": "owner_cream_walk_raw.png",
+      "fit_mad": 7.53,
+      "pitch": 14.32,
+      "phase": [
+        8.59,
+        8.59
+      ],
+      "frame_h": [
+        55,
+        54,
+        55,
+        54
+      ],
+      "scale": 1.0275
+    },
+    "idle": {
+      "raw": "owner_cream_idle_raw.png",
+      "fit_mad": 17.14,
+      "pitch": 13.18,
+      "phase": [
+        7.91,
+        0.0
+      ],
+      "frame_h": [
+        69,
+        69,
+        67,
+        67
+      ],
+      "scale": 0.8235
+    },
+    "stand": {
+      "raw": "owner_cream_ref1.png",
+      "frame_h": [
+        54
+      ],
+      "scale": 1.037
+    }
+  },
+  "palette_colors": [
+    "#2e2019",
+    "#663f32",
+    "#f7d0b9",
+    "#fbe7d3",
+    "#fffaf4",
+    "#906351",
+    "#daa48d",
+    "#dad3db",
+    "#947565",
+    "#7b5241",
+    "#c69a7d",
+    "#c47b72",
+    "#4a2c20",
+    "#f0aa9d",
+    "#ddbf9b",
+    "#b08d6d",
+    "#ab7262",
+    "#d58887",
+    "#ab9a87",
+    "#9c9a9b",
+    "#b0adaa",
+    "#60361c",
+    "#965c35",
+    "#bc7a4f",
+    "#a56742",
+    "#ccb5b6"
+  ]
+}
